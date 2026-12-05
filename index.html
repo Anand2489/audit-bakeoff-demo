@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Call-audit bake-off: can a model audit every collections call?</title>
+<meta name="description" content="Listen to synthetic Hindi and Hinglish collections calls, see how six AI auditing systems judged each one against a 10-check compliance rubric, tune Gemini Decision 1's thresholds and estimate cost.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wght@400;500;600&family=Anek+Latin:wdth,wght@75..125,300..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="masthead">
+  <div class="masthead-inner">
+    <h1>Can a model audit every collections call?</h1>
+    <p class="lede">
+      An AI agent calls borrowers about overdue EMIs, in Hindi, English and Hinglish. Each call is checked against
+      10 compliance rules: did the agent say it was an AI, verify identity, avoid threats and abuse, stick to the real
+      fees, hand over to a human when asked, and not shout, talk over people or leave dead air.
+      Below are 54 test calls and how six auditing systems judged them.
+    </p>
+    <p class="note">
+      Every call is synthetic: a fictional lender, fictional borrowers, and voices generated with Sarvam
+      text-to-speech on a simulated phone line. Violations were planted on purpose, so each verdict can be
+      checked against the truth. Results are from runs in November 2026.
+    </p>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button role="tab" id="tab-calls" aria-controls="panel-calls" aria-selected="true">Listen to calls</button>
+    <button role="tab" id="tab-thresholds" aria-controls="panel-thresholds" aria-selected="false" tabindex="-1">Tune Decision 1</button>
+    <button role="tab" id="tab-cost" aria-controls="panel-cost" aria-selected="false" tabindex="-1">Estimate cost</button>
+  </nav>
+</header>
+
+<main id="main">
+  <p id="load-error" class="load-error" hidden></p>
+
+  <!-- Calls -->
+  <section id="panel-calls" role="tabpanel" aria-labelledby="tab-calls" class="panel">
+    <div class="calls-layout">
+      <aside class="call-list-wrap" aria-label="Calls">
+        <div class="filter" role="group" aria-label="Show">
+          <button data-filter="all" aria-pressed="true">All</button>
+          <button data-filter="viol" aria-pressed="false">With violations</button>
+          <button data-filter="clean" aria-pressed="false">Clean and traps</button>
+          <button data-filter="long" aria-pressed="false">Long calls</button>
+        </div>
+        <ul id="call-list" class="call-list"></ul>
+      </aside>
+
+      <article class="call" aria-live="polite">
+        <div class="call-head">
+          <h2 id="call-title"></h2>
+          <p id="call-sub" class="call-sub"></p>
+          <dl id="call-facts" class="facts"></dl>
+        </div>
+
+        <div class="player">
+          <button id="play" class="play" aria-label="Play">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path id="play-icon" d="M8 5v14l11-7z"/></svg>
+          </button>
+          <span id="clock" class="clock">0:00 / 0:00</span>
+          <label class="marker-pick">Mark verdicts from
+            <select id="marker-system"></select>
+          </label>
+          <audio id="audio" preload="none"></audio>
+        </div>
+        <div id="timeline" class="timeline"></div>
+        <p class="hint">Click anywhere on the timeline to jump there. Shaded bands are the planted violations; triangles are the chosen system's flags.</p>
+
+        <h3 class="sub">Verdicts</h3>
+        <div class="grid-wrap">
+          <table id="verdicts" class="verdicts"></table>
+        </div>
+        <div id="detail" class="detail" hidden></div>
+
+        <h3 class="sub">Transcript</h3>
+        <ol id="transcript" class="transcript"></ol>
+      </article>
+    </div>
+  </section>
+
+  <!-- Thresholds -->
+  <section id="panel-thresholds" role="tabpanel" aria-labelledby="tab-thresholds" class="panel" hidden>
+    <div class="intro">
+      <h2>Tune Decision 1's thresholds</h2>
+      <p>
+        Gemini Decision 1 doesn't write a verdict. For each rule it returns a probability that the call breaks it.
+        Each rule here has two thresholds. Scores below the left one pass, scores above the right one are flagged,
+        and anything in between is escalated to a stronger model. Each dot is one call: filled dots had the
+        violation planted, hollow ones didn't. Drag the thresholds and watch what gets caught.
+      </p>
+    </div>
+    <div class="pg-controls">
+      <div class="seg" role="radiogroup" aria-label="Version">
+        <button role="radio" data-sys="gemini_decision" aria-checked="false">Decision 1 on its own</button>
+        <button role="radio" data-sys="gemini_decision_v2" aria-checked="true">Decision 1 + signal</button>
+      </div>
+      <div class="presets">
+        <button id="preset-run" class="link">Single cut at 0.5</button>
+        <button id="preset-zones" class="link">Default three zones</button>
+      </div>
+    </div>
+    <p id="pg-explain" class="pg-explain"></p>
+    <div id="pg-metrics" class="metrics" aria-live="polite"></div>
+    <div class="legend" aria-hidden="true">
+      <span><i class="dot planted"></i>Violation planted</span>
+      <span><i class="dot clean"></i>No violation</span>
+      <span><i class="zone pass"></i>Pass</span>
+      <span><i class="zone esc"></i>Escalate</span>
+      <span><i class="zone viol"></i>Flag</span>
+    </div>
+    <div id="pg-rows" class="pg-rows"></div>
+    <p class="caveat">
+      With only 4 to 9 planted examples per rule, thresholds that look perfect here are fitted to these calls.
+      Decision 1's borderline scores are also unstable: an inaudible change to the audio moved scores between
+      0.1 and 0.6 by more than 0.1 in 44% of cases. That is why the middle zone escalates instead of guessing.
+    </p>
+  </section>
+
+  <!-- Cost -->
+  <section id="panel-cost" role="tabpanel" aria-labelledby="tab-cost" class="panel" hidden>
+    <div class="intro">
+      <h2>Estimate the cost</h2>
+      <p>
+        Each system's cost per call is a fixed part (instructions and answer) plus a part per minute of audio,
+        fitted on the 54-call run. The layered option screens every call with Decision 1 + signal, sends flagged
+        and escalated calls to Gemini 3.8 Flash for a written verdict, and spot-checks a sample with Argon.
+      </p>
+    </div>
+    <div class="cost-layout">
+      <form id="cost-form" class="cost-form" onsubmit="return false">
+        <fieldset>
+          <legend>Calls</legend>
+          <label for="c-len">Call length <output id="c-len-out" for="c-len"></output></label>
+          <input id="c-len" type="range" min="0.5" max="15" step="0.5" value="3">
+          <label for="c-vol">Calls per month</label>
+          <input id="c-vol" type="number" min="0" step="1000" value="100000" inputmode="numeric">
+          <label for="c-fx">Rupees per dollar</label>
+          <input id="c-fx" type="number" min="1" step="0.5" value="85" inputmode="decimal">
+        </fieldset>
+        <fieldset>
+          <legend>Layered pipeline</legend>
+          <label for="c-viol">Calls that contain a violation <output id="c-viol-out" for="c-viol"></output></label>
+          <input id="c-viol" type="range" min="0" max="50" step="1" value="5">
+          <label for="c-recall">Of those, screened in by Decision 1 + signal <output id="c-recall-out" for="c-recall"></output></label>
+          <input id="c-recall" type="range" min="50" max="100" step="1" value="89">
+          <label for="c-esc">Clean calls escalated anyway <output id="c-esc-out" for="c-esc"></output></label>
+          <input id="c-esc" type="range" min="0" max="60" step="1" value="4">
+          <label for="c-qa">Argon quality sample <output id="c-qa-out" for="c-qa"></output></label>
+          <input id="c-qa" type="range" min="0" max="20" step="1" value="2">
+          <label class="check"><input id="c-batch" type="checkbox" checked> Use the Gemini Batch API for Flash and Argon (half price, results within 24 hours)</label>
+        </fieldset>
+      </form>
+      <div class="cost-out">
+        <div id="cost-chart" class="cost-chart"></div>
+        <div class="grid-wrap">
+          <table id="cost-table" class="cost-table"></table>
+        </div>
+        <p id="cost-note" class="caveat"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>
+    Built from the results of a private bake-off project. Prices are list prices noted in late 2026: Argon from
+    1 December 2026, Gemini 3.8 Flash from 1 January 2027, Decision 1 and Bedrock as listed then. Check current prices before
+    relying on any figure.
+  </p>
+</footer>
+<div id="tip" class="tip" role="tooltip" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
