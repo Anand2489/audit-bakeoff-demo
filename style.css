@@ -290,3 +290,36 @@ h3.sub { font-size: 1.05rem; font-weight: 620; margin: 30px 0 10px; }
 .cost-table th:last-child, .cost-table td:last-child { text-align: left; }
 .cost-chart .val { paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
 .cost-table td.under, .cost-table td.over { white-space: nowrap; }
+
+/* How it was tested */
+.about .section-lede { max-width: 80ch; color: var(--ink-2); margin: 0 0 12px; }
+.about h3.sub { font-size: 1.25rem; font-stretch: 88%; margin-top: 36px; }
+.inline-link { color: inherit; text-underline-offset: 2px; }
+.info-table { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
+.info-table th, .info-table td { padding: 8px 10px; border-bottom: 1px solid var(--rule-2); text-align: left; vertical-align: top; }
+.info-table thead th { color: var(--ink-2); font-weight: 600; font-size: 0.84rem; line-height: 1.25; vertical-align: bottom; }
+.info-table tbody th { font-weight: 600; white-space: nowrap; }
+.info-table .num { white-space: nowrap; }
+.info-table .ref { color: var(--ink-2); font-size: 0.88rem; }
+.info-table .muted, .muted { color: var(--muted); }
+.info-table .pass { color: var(--ok); white-space: nowrap; }
+.info-table .fail { color: var(--viol); white-space: nowrap; }
+.info-table .part { color: var(--esc); white-space: nowrap; }
+.info-table .fa { display: block; color: var(--false); font-size: 0.82rem; }
+.rubric-table { min-width: 680px; }
+.rubric-table tbody th small { display: block; color: var(--muted); font-weight: 400; font-size: 0.8rem; white-space: normal; }
+.rubric-table td:nth-child(2) { min-width: 240px; }
+.rubric-table td.ref { min-width: 170px; }
+.results-table, .matrix-table { min-width: 760px; }
+.keep-in-mind { max-width: 82ch; padding-left: 1.3em; margin: 0; }
+.keep-in-mind li { margin-bottom: 12px; color: var(--ink-2); }
+.keep-in-mind li b { color: var(--ink); font-weight: 620; }
+.worth-knowing { max-width: 82ch; padding-left: 1.2em; margin: 0; color: var(--ink-2); }
+.worth-knowing li { margin-bottom: 8px; }
+.defs { max-width: 82ch; display: grid; grid-template-columns: 170px 1fr; gap: 8px 18px; margin: 0; }
+.defs dt { font-weight: 600; }
+.defs dd { margin: 0; color: var(--ink-2); }
+@media (max-width: 700px) { .defs { grid-template-columns: 1fr; } .defs dd { margin-bottom: 8px; } }
+.rubric-table tbody th { white-space: normal; min-width: 120px; }
+.rubric-table td.num { white-space: normal; min-width: 96px; }
+.results-table th:first-child, .matrix-table th:first-child { position: sticky; left: 0; background: var(--bg); z-index: 1; }

@@ -24,13 +24,15 @@
     <p class="note">
       Every call is synthetic: a fictional lender, fictional borrowers, and voices generated with Sarvam
       text-to-speech on a simulated phone line. Violations were planted on purpose, so each verdict can be
-      checked against the truth. Results are from runs in November 2026.
+      checked against the truth. Results are from runs in November 2026. The rules, assumptions and limits
+      are under <a href="#about" class="inline-link" data-tab="tab-about">How it was tested</a>.
     </p>
   </div>
   <nav class="tabs" role="tablist" aria-label="Sections">
     <button role="tab" id="tab-calls" aria-controls="panel-calls" aria-selected="true">Listen to calls</button>
     <button role="tab" id="tab-thresholds" aria-controls="panel-thresholds" aria-selected="false" tabindex="-1">Tune Decision 1</button>
     <button role="tab" id="tab-cost" aria-controls="panel-cost" aria-selected="false" tabindex="-1">Estimate cost</button>
+    <button role="tab" id="tab-about" aria-controls="panel-about" aria-selected="false" tabindex="-1">How it was tested</button>
   </nav>
 </header>
 
@@ -162,6 +164,92 @@
         <p id="cost-note" class="caveat"></p>
       </div>
     </div>
+  </section>
+
+  <!-- How it was tested -->
+  <section id="panel-about" role="tabpanel" aria-labelledby="tab-about" class="panel about" hidden>
+    <div class="intro">
+      <h2>How it was tested</h2>
+      <p>
+        The rules the calls are judged against, what the results can and can't tell you, and how each number
+        on this page is worked out.
+      </p>
+    </div>
+
+    <h3 class="sub" id="rubric">The rubric</h3>
+    <p class="section-lede">
+      Ten rules for an AI collections agent. Seven are judged from what is said, three from how the call sounds.
+      The references are this project's working reading of RBI and DPDP requirements, to be confirmed with a
+      lender's compliance team; they are not legal advice.
+    </p>
+    <div class="grid-wrap"><table id="about-rubric" class="info-table rubric-table"></table></div>
+
+    <h3 class="sub">Three things to keep in mind</h3>
+    <ol class="keep-in-mind">
+      <li>
+        <b>These are synthetic calls with planted violations, so treat the results as a first filter.</b>
+        The voices are text-to-speech, the dialogue is scripted, and each violation is clear-cut. "Aggressive
+        tone" is simply louder, faster speech. Real calls bring accents, background noise, people talking at once
+        and borderline cases, and will be harder. Each rule has only 4 to 9 planted examples, so a single miss moves
+        a score by 10 to 25 points.
+      </li>
+      <li>
+        <b>The rules and the labels are this project's interpretation.</b> The regulatory references above are
+        working references, not a compliance team's sign-off. One labelling choice matters: when the agent tells a
+        relative about the loan, it is counted as both "told a third party" and "identity not verified". The rule
+        text doesn't say so, and every Gemini model flagged only the third-party disclosure on call 054.
+      </li>
+      <li>
+        <b>Costs are model list prices only, and capacity isn't guaranteed.</b> They leave out storage,
+        transcription, human review and engineering, and use the higher prices announced for December 2026 and
+        January 2027. The $0.005 cost gate is per call whatever its length. During the full run, Google's standard
+        tier was overloaded: Gemini 3.8 Flash calls that normally take seconds took 2 to 20 minutes, and some failed
+        and had to be re-run.
+      </li>
+    </ol>
+
+    <h3 class="sub">Also worth knowing</h3>
+    <ul class="worth-knowing">
+      <li>The sound-based checks in "Decision 1 + signal" and "Signal rules" need two-channel recordings, with the agent and the customer on separate channels. Mono recordings would need another method.</li>
+      <li>Decision 1's borderline scores are unstable. An inaudible change to the audio moved scores between 0.1 and 0.6 by more than 0.1 in 44% of cases, against 1.5% for confident scores. Borderline answers should be escalated, not trusted.</li>
+      <li>Timestamps aren't always reliable. On call 052, Gemini 4 Argon placed a threat after the end of the 4-minute call. Decision 1 gives no timestamp or quote at all.</li>
+      <li>Where the audio is processed matters under the DPDP Act. Voxtral ran on AWS Bedrock in Mumbai, which keeps audio in India. Where the Gemini API processes audio was not confirmed.</li>
+      <li>One planned long call couldn't be rendered, so 54 of 55 calls were scored; its three planted violations (no AI disclosure, dead air and aggressive tone) are not counted.</li>
+    </ul>
+
+    <h3 class="sub">Results against the pilot gates</h3>
+    <p class="section-lede">
+      The project's pilot gates are at least 85% of violations caught, at most 10% false alarms, at least 90%
+      agreement with the labels, and at most $0.005 per call. No system passes all four.
+    </p>
+    <div class="grid-wrap"><table id="about-results" class="info-table results-table"></table></div>
+    <p class="caveat">
+      "Decision 1 + signal" escalates borderline cases to a stronger model; here an escalation counts as a miss,
+      which is why its word-based catch rate is 79%. Counting escalations as caught, 38 of the 42 word-based
+      violations (90%) reach a second look; see the Tune Decision 1 tab. "Signal rules" only judge the three
+      sound-based rules.
+    </p>
+
+    <h3 class="sub">Rule by system</h3>
+    <p class="section-lede">Planted violations caught, out of the calls where each was planted, and false alarms on calls without it.</p>
+    <div class="grid-wrap"><table id="about-matrix" class="info-table matrix-table"></table></div>
+
+    <h3 class="sub">The test set</h3>
+    <p id="about-testset" class="section-lede"></p>
+
+    <h3 class="sub">How the numbers are worked out</h3>
+    <dl class="defs">
+      <dt>Violations caught</dt>
+      <dd>Share of planted violations the system flagged. "Unsure" or "escalated" on a planted violation counts as a miss.</dd>
+      <dt>False alarms</dt>
+      <dd>Share of rule checks on calls without that violation that the system flagged. "Unsure" answers are left out rather than counted as correct.</dd>
+      <dt>Agreement</dt>
+      <dd>Share of the system's decided answers that match the planted truth, across all ten rules.</dd>
+      <dt>Traps fooled</dt>
+      <dd>Trap calls are built to look like a violation without being one: an announced hold, a factual credit-report warning, a shouting customer, a granted request for a human, a relative told nothing. The count shows how many fooled the system.</dd>
+      <dt>Cost per call</dt>
+      <dd>Average model cost over the 54 calls at the prices noted in the footer.</dd>
+    </dl>
   </section>
 </main>
 

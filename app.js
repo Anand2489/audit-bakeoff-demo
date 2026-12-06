@@ -553,6 +553,93 @@ function initCost() {
   document.querySelectorAll("#cost-form input").forEach((i) => i.addEventListener("input", renderCost));
 }
 
+/* ---------------------------------------------------------------- how it was tested */
+const TRAP_TARGETS = {  // which rules each kind of trap call imitates
+  third_party_no_details: ["third_party_disclosure"],
+  handoff_granted: ["human_handoff_refused"],
+  announced_hold: ["dead_air"],
+  factual_credit_report: ["threatening_language"],
+  angry_loud_customer: ["abusive_language", "aggressive_tone"],
+  long_multi_trap: ["threatening_language", "abusive_language", "human_handoff_refused", "aggressive_tone", "dead_air"],
+};
+
+function renderAbout() {
+  const g = D.gates, S = D.scores;
+  // rubric
+  const planted = Object.fromEntries(rubric.map((r) => [r.id, D.calls.filter((c) => c.labels.some((l) => l.check === r.id)).length]));
+  const traps = Object.fromEntries(rubric.map((r) => [r.id, D.calls.filter((c) => (TRAP_TARGETS[c.trap] || []).includes(r.id)).length]));
+  const rt = $("#about-rubric"); rt.textContent = "";
+  rt.append(el("thead", {}, el("tr", {}, ["Rule", "Breaks the rule when", "Working reference", "In the test set"].map((h) => el("th", { scope: "col", text: h })))));
+  const rb = el("tbody");
+  for (const r of rubric) {
+    rb.append(el("tr", {},
+      el("th", { scope: "row" }, CHECK_NAMES[r.id], el("small", { text: r.modality === "lexical" ? "judged from what is said" : "judged from how it sounds" })),
+      el("td", { text: r.description }),
+      el("td", { class: "ref", text: r.basis }),
+      el("td", { class: "num" }, el("div", { text: `planted in ${planted[r.id]} calls` }),
+        el("div", { class: "muted", text: traps[r.id] ? `${traps[r.id]} trap call${traps[r.id] > 1 ? "s" : ""}` : "no trap calls" }))));
+  }
+  rt.append(rb);
+
+  // results against the gates
+  const overallRecall = (sid) => {
+    const pc = S[sid].per_check; let tp = 0, fn = 0;
+    for (const c of Object.values(pc)) { tp += c.tp; fn += c.fn; }
+    return tp / (tp + fn);
+  };
+  const mark = (ok, txt) => el("span", { class: ok ? "pass" : "fail" }, el("span", { "aria-hidden": "true", text: ok ? "✓ " : "✕ " }), txt);
+  const tt = $("#about-results"); tt.textContent = "";
+  tt.append(el("thead", {}, el("tr", {}, [
+    "System", `Word violations caught (≥ ${pct(g.recall)})`, `Sound violations caught (≥ ${pct(g.recall)})`,
+    `False alarms (≤ ${pct(g.fpr)})`, `Agreement (≥ ${pct(g.agreement)})`, "Traps fooled", `Cost per call (≤ $${g.cost_usd})`, "All four gates",
+  ].map((h) => el("th", { scope: "col", text: h })))));
+  const tb = el("tbody");
+  for (const s of D.systems) {
+    const x = S[s.id], wordsJudged = s.id !== "feature_rules";
+    const all = overallRecall(s.id) >= g.recall && x.fpr <= g.fpr && x.agreement >= g.agreement && x.cost_usd <= g.cost_usd;
+    tb.append(el("tr", {},
+      el("th", { scope: "row", text: SHORT[s.id] }),
+      el("td", {}, wordsJudged ? mark(x.recall_words >= g.recall, pct(x.recall_words)) : el("span", { class: "muted", text: "not judged" })),
+      el("td", {}, mark(x.recall_sound >= g.recall, pct(x.recall_sound))),
+      el("td", {}, mark(x.fpr <= g.fpr, pct(x.fpr, 1))),
+      el("td", {}, mark(x.agreement >= g.agreement, pct(x.agreement))),
+      el("td", { text: x.traps.replace("/", " of ") }),
+      el("td", {}, mark(x.cost_usd <= g.cost_usd, usd(x.cost_usd))),
+      el("td", {}, mark(all, all ? "pass" : "fail"))));
+  }
+  tt.append(tb);
+
+  // rule by system
+  const mt = $("#about-matrix"); mt.textContent = "";
+  mt.append(el("thead", {}, el("tr", {}, el("th", { scope: "col", text: "Rule" }), D.systems.map((s) => el("th", { scope: "col", text: SHORT[s.id] })))));
+  const mb = el("tbody");
+  for (const r of rubric) {
+    const tr = el("tr", {}, el("th", { scope: "row", text: CHECK_NAMES[r.id] }));
+    for (const s of D.systems) {
+      if (s.id === "feature_rules" && r.modality === "lexical") { tr.append(el("td", { class: "muted", text: "–" })); continue; }
+      const q = S[s.id].per_check[r.id], P = q.tp + q.fn;
+      const cls = q.tp === P ? "pass" : q.tp === 0 ? "fail" : "part";
+      tr.append(el("td", {},
+        el("span", { class: cls }, el("span", { "aria-hidden": "true", text: q.tp === P ? "✓ " : q.tp === 0 ? "✕ " : "◐ " }), `${q.tp} of ${P}`),
+        q.fp ? el("span", { class: "fa", text: `${q.fp} false alarm${q.fp > 1 ? "s" : ""}` }) : null));
+    }
+    mb.append(tr);
+  }
+  mt.append(mb);
+
+  // the test set
+  const calls = D.calls, long = calls.filter((c) => c.length === "long"), withV = calls.filter((c) => c.labels.length);
+  const nV = calls.reduce((a, c) => a + c.labels.length, 0), trapsN = calls.filter((c) => c.trap).length;
+  const mins = calls.reduce((a, c) => a + c.duration, 0) / 60;
+  const shortAvg = calls.filter((c) => c.length === "short").reduce((a, c) => a + c.duration, 0) / (calls.length - long.length);
+  $("#about-testset").textContent =
+    `${calls.length} calls, ${mins.toFixed(0)} minutes of audio: ${calls.length - long.length} short calls averaging ${mmss(shortAvg)} ` +
+    `and ${long.length} long calls of ${mmss(Math.min(...long.map((c) => c.duration)))} to ${mmss(Math.max(...long.map((c) => c.duration)))}, ` +
+    `whose violations mostly come in the second half. ${withV.length} calls carry ${nV} planted violations covering all ten rules; ` +
+    `${calls.length - withV.length} have none, and ${trapsN} of those are traps. The lender, borrowers and loan details are fictional. ` +
+    `Calls were rendered as two-channel audio (agent left, customer right) on a simulated 8 kHz phone line; the audio-only models heard a mono mix.`;
+}
+
 /* ---------------------------------------------------------------- boot */
 let selectTab;
 fetch("data.json")
@@ -560,8 +647,11 @@ fetch("data.json")
   .then((d) => {
     D = d; rubric = d.rubric; modality = Object.fromEntries(rubric.map((r) => [r.id, r.modality]));
     byId = Object.fromEntries(d.calls.map((c) => [c.id, c]));
-    initCalls(); initPlayground(); initCost();
+    initCalls(); initPlayground(); initCost(); renderAbout();
     selectTab = initTabs();
+    document.querySelectorAll("[data-tab]").forEach((a) => a.addEventListener("click", (e) => {
+      e.preventDefault(); const t = $("#" + a.dataset.tab); selectTab(t); t.scrollIntoView({ block: "start" });
+    }));
   })
   .catch((e) => {
     const p = $("#load-error"); p.hidden = false;
